@@ -1,0 +1,22 @@
+# Movie Hub admin workspace
+
+The admin homepage is `/`. It has Dashboard, Movies and Reports tabs. The original movie editor remains at `/movies.html` and is loaded inside the Movies tab. The old `/reports.html` remains as a legacy direct link. All admin data requests use `ADMIN_PASSWORD` from the Netlify environment; there is no default admin password.
+
+## Rollout
+
+1. Keep the existing production `ADMIN_PASSWORD` Netlify environment variable. Deploy this backend first.
+2. Build and publish the companion Flutter app update from `D:\moviehub`. The old app does not emit usage events or hold report receipts.
+3. Update the Google Play Data safety disclosure and public privacy policy to match anonymous usage events, favorite IDs and user-submitted report details. The in-app policy and backend policy text have been updated in this workspace.
+4. Visit `/`, sign in with the existing password, and inspect Dashboard, Movies and Reports. Metrics begin collecting once people use the updated app. There is no historical backfill.
+
+## Metrics and notifications
+
+`POST /api/analytics` writes one record per anonymous installation per UTC day to Netlify Blobs. Each foreground minute sends a duration increment and a random event ID. Requests are retried from the phone and duplicate IDs are ignored. Playback events are sent after about 15 seconds of actual playback. Reported watch counts are playback starts, not full views. The server derives genres from the current movie catalog. Active installations count distinct anonymous IDs seen in the selected period, not Play Store installs or uninstall status. App hours measure foreground time, not video-only viewing.
+
+The user-growth graph shows cumulative tracked installations and daily active installations. Activity filters are 1, 7 and 28 days. Genre filters are all time, 1, 2 and 28 days. Favorite filters are all time, 1, 2 and 28 days. Legacy favorite snapshots have no timestamp and therefore appear only under all time until synced by the updated backend.
+
+Each new report receives a random private receipt. Only its SHA-256 hash is stored with the report. The app stores the receipt locally and Android WorkManager checks `/api/reports/updates` over HTTPS for that receipt. Resolving a report sends a local Android notification to the reporting installation when a background check runs and notifications are allowed. The worker is periodic with a 15-minute minimum interval and Android may delay execution for battery/network reasons. This is not an instant push notification. Notifications for reports made before this receipt feature cannot be routed to a specific installation. A notification opens the reported movie.
+
+For larger audiences, move event aggregation to a dedicated analytics store; scanning up to 28 days of per-installation Blobs per dashboard request is suitable for a modest catalog/audience but will increase reads and latency as usage grows. Public app telemetry can be spoofed by a modified client; treat it as directional product analytics rather than billing or fraud evidence.
+
+Run `npm test` to verify receipt isolation, report resolution and analytics idempotency. Use `npm run dev` after linking this repo to its Netlify site for local function testing.

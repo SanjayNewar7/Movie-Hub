@@ -17,7 +17,7 @@
 
 import { getStore } from "@netlify/blobs";
 
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 const INDEX_KEY = "movies_index";
 
 // ── IN-MEMORY CACHE (30s TTL) ────────────────────────────────────────────────
@@ -81,6 +81,7 @@ function generateId() {
 }
 
 function verifyAuth(headers) {
+  if (!ADMIN_PASSWORD) return false;
   const auth = headers["authorization"] || headers["Authorization"] || "";
   if (!auth.startsWith("Bearer ")) return false;
   return auth.slice(7) === ADMIN_PASSWORD;
