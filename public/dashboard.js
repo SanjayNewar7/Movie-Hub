@@ -3,7 +3,6 @@ let token = sessionStorage.getItem('mh_token') || '';
 let reports = [];
 let filter = 'all';
 let graph;
-let moviesLoaded = false;
 let requestVersion = 0;
 const names = { title_mismatch: 'Title differs', not_playing: 'Not playing', lagging: 'Lagging', wrong_thumbnail: 'Wrong poster', other: 'Other' };
 
@@ -79,13 +78,10 @@ async function loadDashboard() {
 }
 
 function movieLink(id, title) {
-  const link = document.createElement('a'); link.href = `/movies.html#movie-${encodeURIComponent(id)}`; link.append(text(title || id));
+  const link = document.createElement('a'); link.href = `/#movies`; link.append(text(title || id));
   link.addEventListener('click', event => {
     event.preventDefault(); sessionStorage.setItem('mh_open_movie', id);
-    const wasLoaded = moviesLoaded;
     navigate('movies');
-    const frame = $('movie-editor');
-    if (wasLoaded && frame.contentWindow) frame.contentWindow.location.reload();
   });
   return link;
 }
@@ -142,7 +138,7 @@ function navigate(view) {
   document.querySelectorAll('.view').forEach(item => item.classList.toggle('active', item.id === `${view}-view`));
   document.querySelectorAll('.nav-link').forEach(item => item.classList.toggle('active', item.dataset.view === view));
   document.querySelector('.sidebar').classList.remove('open');
-  if (view === 'movies' && !moviesLoaded) { moviesLoaded = true; $('movie-editor').src = '/movies.html'; }
+  if (view === 'movies' && token) window.MovieCatalog?.enter();
   if (token) refresh();
 }
 
@@ -159,7 +155,7 @@ async function signIn(password) {
 $('login-form').addEventListener('submit', event => { event.preventDefault(); signIn($('password').value); });
 $('logout').addEventListener('click', () => { sessionStorage.removeItem('mh_token'); token = ''; location.reload(); });
 $('refresh').addEventListener('click', () => {
-  if (location.hash === '#movies' && moviesLoaded) $('movie-editor').contentWindow?.location.reload();
+  if (location.hash === '#movies') window.MovieCatalog?.refresh();
   else refresh();
 });
 $('period').addEventListener('change', refresh);
@@ -173,13 +169,7 @@ document.querySelectorAll('[data-report-filter]').forEach(button => button.addEv
 }));
 document.querySelectorAll('.nav-link').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
 $('mobile-menu').addEventListener('click', () => document.querySelector('.sidebar').classList.toggle('open'));
-$('add-movie').addEventListener('click', () => {
-  if (!moviesLoaded) { moviesLoaded = true; $('movie-editor').src = '/movies.html'; }
-  const frame = $('movie-editor');
-  const open = () => frame.contentWindow?.openAddModal?.();
-  if (frame.contentDocument?.readyState === 'complete' && frame.contentWindow?.openAddModal) open();
-  else frame.addEventListener('load', open, { once: true });
-});
+$('add-movie').addEventListener('click', () => window.MovieCatalog?.add());
 window.addEventListener('hashchange', () => navigate(location.hash.slice(1)));
 if (token) signIn(token);
 else navigate(location.hash.slice(1) || 'dashboard');

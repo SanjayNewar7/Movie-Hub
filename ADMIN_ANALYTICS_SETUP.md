@@ -1,6 +1,6 @@
 # Movie Hub admin workspace
 
-The admin homepage is `/`. It has Dashboard, Movies and Reports tabs. The original movie editor remains at `/movies.html` and is loaded inside the Movies tab. The old `/reports.html` remains as a legacy direct link. All admin data requests use `ADMIN_PASSWORD` from the Netlify environment; there is no default admin password.
+The admin homepage is `/`. It has Dashboard, Movies and Reports tabs. Movies uses a single catalog view with server-side search and 24 results per page, without an iframe or duplicate scrolling. The old `/reports.html` remains as a legacy direct link. All admin data requests use `ADMIN_PASSWORD` from the Netlify environment; there is no default admin password.
 
 ## Rollout
 

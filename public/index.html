@@ -8,8 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/dashboard.css">
+  <link rel="stylesheet" href="/catalog.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" defer></script>
   <script src="/dashboard.js" defer></script>
+  <script src="/movies-admin.js" defer></script>
 </head>
 <body>
   <div id="login" class="login-screen">
@@ -55,7 +57,11 @@
         </div><p id="analytics-note" class="note">Activity starts collecting after users install the updated app. Existing Play Store installation totals are not included.</p>
       </section>
 
-      <section id="movies-view" class="view"><div class="page-heading"><div><div class="eyebrow">CATALOG</div><h1>Movies</h1><p>Search, add, edit, and remove movies.</p></div><button id="add-movie" class="primary">+ Add movie</button></div><iframe id="movie-editor" title="Movie catalog editor" src="about:blank"></iframe></section>
+      <section id="movies-view" class="view">
+        <div class="page-heading"><div><div class="eyebrow">CATALOG</div><h1>Movies</h1><p>Manage your catalog in one place.</p></div><button id="add-movie" class="primary" type="button">+ Add movie</button></div>
+        <div class="catalog-toolbar"><label class="catalog-search"><span class="sr-only">Search movies</span><input id="movie-search" type="search" placeholder="Search title, genre, cast, or year" autocomplete="off"></label><span id="movie-count" class="muted">Loading movies…</span></div>
+        <div class="panel catalog-panel"><div id="movie-list" class="movie-list" aria-live="polite"></div><div id="movie-empty" class="catalog-empty" hidden>No movies match your search.</div><div class="catalog-pagination"><span id="movie-page-label" class="muted"></span><div><button id="movie-prev" class="page-button" type="button">Previous</button><button id="movie-next" class="page-button" type="button">Next</button></div></div></div>
+      </section>
 
       <section id="reports-view" class="view"><div class="page-heading"><div><div class="eyebrow">FEEDBACK</div><h1>Reports</h1><p>Track issues and close the loop with the person who reported them.</p></div></div>
         <div class="stat-grid reports-stats"><article class="metric"><span>Total reports</span><strong id="report-total">—</strong></article><article class="metric"><span>Open issues</span><strong id="report-open">—</strong></article><article class="metric"><span>Movies reported</span><strong id="reported-movies">—</strong></article></div>
@@ -64,5 +70,11 @@
       </section>
     </main>
   </div>
+  <div id="movie-modal" class="catalog-overlay" hidden>
+    <div class="catalog-dialog" role="dialog" aria-modal="true" aria-labelledby="movie-modal-title"><div class="catalog-dialog-head"><div><div class="eyebrow">CATALOG EDITOR</div><h2 id="movie-modal-title">Add movie</h2></div><button id="movie-close" class="dialog-close" type="button" aria-label="Close movie editor">×</button></div>
+      <form id="movie-form"><div class="catalog-fields"><label>Title <input name="title" required maxlength="180" placeholder="Movie title"></label><label>Genre <input name="genre" maxlength="120" placeholder="Action, Drama…"></label><label>Year <input name="year" type="number" required min="1888" max="2100" placeholder="2026"></label><label>Distributor <input name="distributor" maxlength="180" placeholder="Official distributor"></label><label class="span-two">Cast / actors <input name="cast" placeholder="Separate names with commas"></label><label class="span-two">YouTube link <input name="youtubeLink" type="url" placeholder="https://www.youtube.com/watch?v=…"></label><label class="span-two">Thumbnail image URL <input name="thumbnail" type="url" placeholder="https://…"></label><label class="span-two">Description <textarea name="description" rows="4" placeholder="Brief movie description"></textarea></label></div><div class="catalog-dialog-actions"><button id="movie-cancel" class="page-button" type="button">Cancel</button><button id="movie-save" class="primary" type="submit">Save movie</button></div></form>
+    </div>
+  </div>
+  <div id="delete-modal" class="catalog-overlay" hidden><div class="catalog-dialog compact" role="alertdialog" aria-modal="true" aria-labelledby="delete-title"><div class="catalog-dialog-head"><div><div class="eyebrow">CONFIRM REMOVAL</div><h2 id="delete-title">Delete movie?</h2></div></div><p id="delete-description" class="muted"></p><div class="catalog-dialog-actions"><button id="delete-cancel" class="page-button" type="button">Cancel</button><button id="delete-confirm" class="danger-button" type="button">Delete movie</button></div></div></div>
 </body>
 </html>
