@@ -9,9 +9,11 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/dashboard.css">
   <link rel="stylesheet" href="/catalog.css">
+  <link rel="stylesheet" href="/audience.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" defer></script>
   <script src="/dashboard.js" defer></script>
   <script src="/movies-admin.js" defer></script>
+  <script src="/audience.js" defer></script>
 </head>
 <body>
   <div id="login" class="login-screen">
@@ -33,6 +35,7 @@
       <nav aria-label="Admin navigation">
         <button class="nav-link active" data-view="dashboard"><span class="nav-icon">▦</span> Dashboard</button>
         <button class="nav-link" data-view="movies"><span class="nav-icon">▤</span> Movies</button>
+        <button class="nav-link" data-view="audience"><span class="nav-icon">◎</span> Audience</button>
         <button class="nav-link" data-view="reports"><span class="nav-icon">⚑</span> Reports <span id="nav-open" class="nav-count" hidden>0</span></button>
       </nav>
       <div class="sidebar-bottom"><div class="online-dot"></div><span>Admin workspace</span><button id="logout" title="Sign out">Sign out</button></div>
@@ -61,6 +64,29 @@
         <div class="page-heading"><div><div class="eyebrow">CATALOG</div><h1>Movies</h1><p>Manage your catalog in one place.</p></div><button id="add-movie" class="primary" type="button">+ Add movie</button></div>
         <div class="catalog-toolbar"><label class="catalog-search"><span class="sr-only">Search movies</span><input id="movie-search" type="search" placeholder="Search title, genre, cast, or year" autocomplete="off"></label><span id="movie-count" class="muted">Loading movies…</span></div>
         <div class="panel catalog-panel"><div id="movie-list" class="movie-list" aria-live="polite"></div><div id="movie-empty" class="catalog-empty" hidden>No movies match your search.</div><div class="catalog-pagination"><span id="movie-page-label" class="muted"></span><div><button id="movie-prev" class="page-button" type="button">Previous</button><button id="movie-next" class="page-button" type="button">Next</button></div></div></div>
+      </section>
+
+      <section id="audience-view" class="view">
+        <div class="page-heading"><div><div class="eyebrow">DIRECT CONNECTION</div><h1>Audience</h1><p>Find anonymous app installations and send relevant updates.</p></div></div>
+        <div class="audience-grid">
+          <article class="panel"><div class="panel-head"><div><div class="eyebrow">DEVICES</div><h2>Movie Hub users</h2></div><span id="audience-count">Loading…</span></div>
+            <div class="audience-filters"><input id="user-search" type="search" placeholder="Search username or version" aria-label="Search users"><select id="user-filter" aria-label="Filter app version"><option value="all">All versions</option><option value="latest">Latest version</option><option value="older">Older versions</option></select></div>
+            <div id="user-list" class="user-list" aria-live="polite"></div><p id="user-empty" class="empty" hidden>No installations match this filter.</p>
+            <div class="catalog-pagination"><span id="user-page-label" class="muted"></span><div><button id="user-prev" class="page-button" type="button">Previous</button><button id="user-next" class="page-button" type="button">Next</button></div></div>
+          </article>
+          <article class="panel compose-panel"><div class="panel-head"><div><div class="eyebrow">MESSAGE CENTER</div><h2>Send notification</h2></div></div>
+            <form id="message-form" class="message-form"><label>Audience<select id="message-audience"><option value="device">One user</option><option value="all">All users</option><option value="latest">Latest app version</option><option value="older">Older app versions</option></select></label>
+              <label id="recipient-wrap">Selected user<input id="message-recipient" readonly placeholder="Choose a user from the list"><input id="message-recipient-id" type="hidden"></label>
+              <label>Heading<input id="message-title" maxlength="80" required placeholder="A new version is ready"></label>
+              <label>Message<textarea id="message-body" maxlength="240" rows="4" required placeholder="Update Movie Hub to see what’s new."></textarea></label>
+              <label>Opens<select id="message-action"><option value="home">App home</option><option value="movies">Movies section</option><option value="store">Google Play update page</option><option value="movie">Specific movie</option></select></label>
+              <label id="message-movie-wrap" hidden>Movie ID<input id="message-movie-id" placeholder="movie_…"></label>
+              <p class="muted">Messages arrive when Android runs its background check. Delivery may be delayed, and the user must allow notifications.</p>
+              <button id="message-send" class="primary" type="submit">Send notification</button><p id="message-feedback" role="status" class="muted"></p>
+            </form>
+          </article>
+        </div>
+        <article class="panel message-history"><div class="panel-head"><div><div class="eyebrow">RECENT</div><h2>Sent messages</h2></div></div><div id="message-history"></div></article>
       </section>
 
       <section id="reports-view" class="view"><div class="page-heading"><div><div class="eyebrow">FEEDBACK</div><h1>Reports</h1><p>Track issues and close the loop with the person who reported them.</p></div></div>

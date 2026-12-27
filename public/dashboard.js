@@ -132,13 +132,14 @@ async function refresh() {
 }
 
 function navigate(view) {
-  if (!['dashboard', 'movies', 'reports'].includes(view)) view = 'dashboard';
+  if (!['dashboard', 'movies', 'audience', 'reports'].includes(view)) view = 'dashboard';
   location.hash = view;
   $('view-name').textContent = view[0].toUpperCase() + view.slice(1);
   document.querySelectorAll('.view').forEach(item => item.classList.toggle('active', item.id === `${view}-view`));
   document.querySelectorAll('.nav-link').forEach(item => item.classList.toggle('active', item.dataset.view === view));
   document.querySelector('.sidebar').classList.remove('open');
   if (view === 'movies' && token) window.MovieCatalog?.enter();
+  if (view === 'audience' && token) window.AudiencePanel?.enter();
   if (token) refresh();
 }
 
@@ -156,6 +157,7 @@ $('login-form').addEventListener('submit', event => { event.preventDefault(); si
 $('logout').addEventListener('click', () => { sessionStorage.removeItem('mh_token'); token = ''; location.reload(); });
 $('refresh').addEventListener('click', () => {
   if (location.hash === '#movies') window.MovieCatalog?.refresh();
+  else if (location.hash === '#audience') window.AudiencePanel?.refresh();
   else refresh();
 });
 $('period').addEventListener('change', refresh);

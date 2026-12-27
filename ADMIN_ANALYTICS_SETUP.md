@@ -1,11 +1,15 @@
 # Movie Hub admin workspace
 
-The admin homepage is `/`. It has Dashboard, Movies and Reports tabs. Movies uses a four-column poster grid with 16 results per page, server-side search, and no iframe or duplicate scrolling. The old `/reports.html` remains as a legacy direct link. All admin data requests use `ADMIN_PASSWORD` from the Netlify environment; there is no default admin password.
+The admin homepage is `/`. It has Dashboard, Movies, Audience and Reports tabs. Movies uses a four-column poster grid with 16 results per page, server-side search, and no iframe or duplicate scrolling. The old `/reports.html` remains as a legacy direct link. All admin data requests use `ADMIN_PASSWORD` from the Netlify environment; there is no default admin password.
+
+The Audience tab lists only installations that have registered with the new app version. Each receives a random `Viewer-...` username and reports its version name and build number. The "latest" group is the highest build number among registered installations; "older" means a lower build number. The admin can send a message to one selected installation or to all/latest/older groups, with a destination of app home, Movies, Play Store, or a specific movie. A campaign's eligible audience is estimated when it is created; devices that install after it was sent do not receive it. If someone updates before polling an older-version campaign, they no longer match that campaign.
+
+The app stores a private inbox token on the device and sends its hash to the backend. Android WorkManager polls for pending messages with a 15-minute minimum interval, then acknowledges them after posting local notifications. Android may delay checks due to power or network conditions, and notifications require user permission. This is not instantaneous push delivery. The admin message and user list endpoints require `ADMIN_PASSWORD`; the device poll endpoint requires its private token. New usernames and version data appear only after the updated app is published and opened.
 
 ## Rollout
 
 1. Keep the existing production `ADMIN_PASSWORD` Netlify environment variable. Deploy this backend first.
-2. Build and publish the companion Flutter app update from `D:\moviehub`. The old app does not emit usage events or hold report receipts.
+2. Build and publish the companion Flutter app update from `D:\moviehub`. The old app does not emit usage events, hold report receipts, or register for admin messages.
 3. Update the Google Play Data safety disclosure and public privacy policy to match anonymous usage events, favorite IDs and user-submitted report details. The in-app policy and backend policy text have been updated in this workspace.
 4. Visit `/`, sign in with the existing password, and inspect Dashboard, Movies and Reports. Metrics begin collecting once people use the updated app. There is no historical backfill.
 

@@ -10,6 +10,20 @@
   let requestId = 0;
   let pending = null;
   let searchTimer;
+  let previewTimer;
+  const genres = ['Action', 'Adventure', 'Animation', 'Anime', 'Comedy', 'Crime', 'Documentary',
+    'Drama', 'Fantasy', 'Horror', 'Musical', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller', 'Western'];
+  const genreInput = $('movie-form').elements.genre;
+  const genreSelect = document.createElement('select');
+  genreSelect.name = 'genre'; genreSelect.id = 'movie-genre';
+  genreSelect.append(new Option('Select genre', ''));
+  for (const genre of genres) genreSelect.append(new Option(genre, genre));
+  genreInput.replaceWith(genreSelect);
+  const thumbnailInput = $('movie-form').elements.thumbnail;
+  const preview = document.createElement('div'); preview.className = 'thumbnail-preview'; preview.hidden = true;
+  const previewImage = document.createElement('img'); previewImage.alt = 'Thumbnail preview';
+  const previewStatus = document.createElement('small'); previewStatus.textContent = 'Preview';
+  preview.append(previewImage, previewStatus); thumbnailInput.parentElement.append(preview);
 
   async function api(path, options = {}) {
     const response = await fetch(`/api/movies${path}`, {
@@ -44,6 +58,21 @@
       return url.href;
     } catch { return value; }
   }
+
+  function updatePreview() {
+    clearTimeout(previewTimer);
+    const value = thumbnailInput.value.trim();
+    previewImage.removeAttribute('src'); preview.hidden = !value;
+    if (!value) return;
+    let url;
+    try { url = new URL(value); if (!['https:', 'http:'].includes(url.protocol)) throw new Error(); }
+    catch { previewStatus.textContent = 'Enter a valid image URL'; return; }
+    previewStatus.textContent = 'Loading preview…';
+    previewTimer = setTimeout(() => { previewImage.src = posterUrl(url.href); }, 300);
+  }
+  previewImage.addEventListener('load', () => { previewStatus.textContent = 'Thumbnail preview'; });
+  previewImage.addEventListener('error', () => { previewStatus.textContent = 'Preview unavailable. Check the image link.'; });
+  thumbnailInput.addEventListener('input', updatePreview);
 
   function makeRow(movie) {
     const row = document.createElement('article'); row.className = 'catalog-row';
@@ -100,16 +129,21 @@
 
   function add() {
     selectedId = null; $('movie-form').reset(); $('movie-modal-title').textContent = 'Add movie';
+    updatePreview();
     $('movie-save').textContent = 'Add movie'; $('movie-modal').hidden = false;
     document.body.classList.add('dialog-open'); $('movie-form').elements.title.focus();
   }
 
   function edit(movie) {
     selectedId = movie.id; $('movie-form').reset();
+    if (movie.genre && ![...genreSelect.options].some(option => option.value === movie.genre)) {
+      genreSelect.append(new Option(movie.genre, movie.genre));
+    }
     for (const name of ['title', 'genre', 'year', 'distributor', 'youtubeLink', 'thumbnail', 'description']) {
       $('movie-form').elements[name].value = movie[name] ?? '';
     }
     $('movie-form').elements.cast.value = Array.isArray(movie.cast) ? movie.cast.join(', ') : movie.cast || '';
+    updatePreview();
     $('movie-modal-title').textContent = 'Edit movie'; $('movie-save').textContent = 'Save changes';
     $('movie-modal').hidden = false; document.body.classList.add('dialog-open');
     $('movie-form').elements.title.focus();

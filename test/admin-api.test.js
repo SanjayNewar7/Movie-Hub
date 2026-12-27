@@ -15,6 +15,7 @@ mock.module('@netlify/blobs', { namedExports: { getStore } });
 process.env.ADMIN_PASSWORD = 'test-admin-password';
 const { default: reports } = await import('../netlify/functions/reports.js');
 const { default: analytics } = await import('../netlify/functions/analytics.js');
+const { default: inbox } = await import('../netlify/functions/inbox.js');
 
 const req = (path, method = 'GET', body, authorized = false) => new Request(`https://example.test${path}`, {
   method,
@@ -60,4 +61,40 @@ test('activity events are idempotent and dashboard respects authentication and t
   await reports(req('/api/reports/likes', 'POST', { installationId, movieIds: ['movie_abc123'] }));
   const likes = await read(await analytics(req('/api/analytics?days=1&likesDays=1', 'GET', undefined, true)));
   assert.equal(likes.body.mostLiked[0].count, 1);
+});
+
+test('device inbox separates users and filters latest versus older app versions', async () => {
+  const oldId = 'old_device_123456789012345';
+  const newId = 'new_device_123456789012345';
+  const register = async (installationId, buildNumber) => read(await inbox(req('/api/inbox/register', 'POST', {
+    installationId, versionName: '1.0.0', buildNumber,
+  })));
+  const old = await register(oldId, 11);
+  const current = await register(newId, 12);
+  assert.equal(old.status, 200);
+  assert.notEqual(old.body.user.username, current.body.user.username);
+  assert.match(old.body.user.username, /^Viewer-[A-F0-9]{12}$/);
+  assert.equal((await register(oldId, 11)).status, 401);
+  const users = await read(await inbox(req('/api/inbox/users?filter=older', 'GET', undefined, true)));
+  assert.equal(users.body.total, 1);
+  assert.equal(users.body.users[0].installationId, oldId);
+  assert.equal(users.body.latestBuild, 12);
+  const sent = await read(await inbox(req('/api/inbox/send', 'POST', {
+    audience: 'older', title: 'New version available', message: 'Update Movie Hub for the latest movies.', action: 'store',
+  }, true)));
+  assert.equal(sent.status, 201);
+  const poll = async (installationId, token) => read(await inbox(req('/api/inbox/poll', 'POST', { installationId, token })));
+  assert.equal((await poll(newId, current.body.token)).body.messages.length, 0);
+  assert.equal((await poll(oldId, '0'.repeat(64))).status, 401);
+  const oldPoll = await poll(oldId, old.body.token);
+  assert.equal(oldPoll.body.messages.length, 1);
+  assert.equal(oldPoll.body.messages[0].action, 'store');
+  await inbox(req('/api/inbox/ack', 'POST', { installationId: oldId, token: old.body.token, ids: [sent.body.message.id] }));
+  assert.equal((await poll(oldId, old.body.token)).body.messages.length, 0);
+  const direct = await read(await inbox(req('/api/inbox/send', 'POST', {
+    audience: 'device', installationId: newId, title: 'Your movie pick', message: 'Take a look tonight.', action: 'movies',
+  }, true)));
+  assert.equal(direct.status, 201);
+  assert.equal((await poll(oldId, old.body.token)).body.messages.length, 0);
+  assert.equal((await poll(newId, current.body.token)).body.messages[0].id, direct.body.message.id);
 });
