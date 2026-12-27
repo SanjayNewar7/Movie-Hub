@@ -49,6 +49,15 @@ export default async req => {
         previous.lastSeenAt = now.toISOString();
         await store.setJSON(key, previous);
       }
+      if (event === "heartbeat") {
+        const summaryStore = getStore({ name: "audience-activity", consistency: "strong" });
+        const summary = await summaryStore.get(installationId, { type: "json" }) || { days: {} };
+        const cutoff = dayKey(new Date(now.getTime() - 27 * 86400000));
+        summary.days = Object.fromEntries(Object.entries(summary.days || {})
+          .filter(([date]) => date >= cutoff));
+        summary.days[day] = previous.seconds;
+        await summaryStore.setJSON(installationId, summary);
+      }
       return json(200, { success: true });
     }
 

@@ -5,20 +5,23 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#07120c">
   <title>Movie Hub | Admin workspace</title>
+  <link rel="icon" type="image/png" href="https://res.cloudinary.com/dkk7zqgnz/image/upload/w_96,c_limit/f_auto/q_auto/v1798332329/app_icon_white_color_w5swbw.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/dashboard.css">
   <link rel="stylesheet" href="/catalog.css">
   <link rel="stylesheet" href="/audience.css">
+  <link rel="stylesheet" href="/slideshows.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" defer></script>
   <script src="/dashboard.js" defer></script>
   <script src="/movies-admin.js" defer></script>
   <script src="/audience.js" defer></script>
+  <script src="/slideshows.js" defer></script>
 </head>
 <body>
   <div id="login" class="login-screen">
     <form id="login-form" class="login-card">
-      <div class="mark">M</div><span class="eyebrow">MOVIE HUB / ADMIN</span>
+      <img class="brand-image login-brand" src="https://res.cloudinary.com/dkk7zqgnz/image/upload/w_128,c_limit/f_auto/q_auto/v1798332329/app_icon_white_color_w5swbw.png" alt="Movie Hub"><span class="eyebrow">MOVIE HUB / ADMIN</span>
       <h1>Welcome back.</h1>
       <p>Sign in to view activity, manage movies, and handle reports.</p>
       <label for="password">Admin password</label>
@@ -30,12 +33,13 @@
 
   <div class="shell">
     <aside class="sidebar">
-      <a class="brand" href="/"><span class="mark">M</span><span><strong>MOVIE HUB</strong><small>ADMIN WORKSPACE</small></span></a>
+      <a class="brand" href="/"><img class="brand-image" src="https://res.cloudinary.com/dkk7zqgnz/image/upload/w_96,c_limit/f_auto/q_auto/v1798332331/foreground_kgg0xz.png" alt=""><span><strong>MOVIE HUB</strong><small>ADMIN WORKSPACE</small></span></a>
       <div class="side-label">WORKSPACE</div>
       <nav aria-label="Admin navigation">
         <button class="nav-link active" data-view="dashboard"><span class="nav-icon">▦</span> Dashboard</button>
         <button class="nav-link" data-view="movies"><span class="nav-icon">▤</span> Movies</button>
         <button class="nav-link" data-view="audience"><span class="nav-icon">◎</span> Audience</button>
+        <button class="nav-link" data-view="slideshows"><span class="nav-icon">▣</span> Slideshow manager</button>
         <button class="nav-link" data-view="reports"><span class="nav-icon">⚑</span> Reports <span id="nav-open" class="nav-count" hidden>0</span></button>
       </nav>
       <div class="sidebar-bottom"><div class="online-dot"></div><span>Admin workspace</span><button id="logout" title="Sign out">Sign out</button></div>
@@ -87,6 +91,22 @@
           </article>
         </div>
         <article class="panel message-history"><div class="panel-head"><div><div class="eyebrow">RECENT</div><h2>Sent messages</h2></div></div><div id="message-history"></div></article>
+      </section>
+
+      <section id="slideshows-view" class="view">
+        <div class="page-heading"><div><div class="eyebrow">HOME FEATURED</div><h1>Slideshow manager</h1><p>Save a lineup, then activate it for an audience. Everyone else keeps the app's automatic recommendations.</p></div></div>
+        <div class="slideshow-layout">
+          <article class="panel slide-editor"><div class="panel-head"><div><div class="eyebrow">TEMPLATE BUILDER</div><h2 id="slide-editor-heading">New slideshow</h2></div></div>
+            <form id="slide-form" class="message-form"><label>Slideshow heading<input id="slide-title" required maxlength="60" placeholder="Movie night picks"></label>
+              <label>Find movies<input id="slide-search" type="search" placeholder="Search by title" autocomplete="off"></label>
+              <div id="slide-results" class="slide-results" aria-live="polite"></div>
+              <div><strong class="slide-field-title">Selected movies <span id="slide-count">0 / 8</span></strong><div id="slide-selected" class="slide-selected"></div></div>
+              <div class="slide-form-actions"><button class="primary" type="submit">Save template</button><button id="slide-reset" class="page-button" type="button">New template</button></div><p id="slide-feedback" class="muted" role="status"></p>
+            </form>
+          </article>
+          <article class="panel slide-library"><div class="panel-head"><div><div class="eyebrow">SAVED LINEUPS</div><h2>Templates</h2></div></div><div id="slide-templates"></div></article>
+        </div>
+        <p class="note">New users: first 7 or 28 days. High activity: at least 4 hours in 28 days. Less active: under 30 minutes in 28 days. A matching audience template takes priority over “All users”. No active template means the existing app slideshow stays in place.</p>
       </section>
 
       <section id="reports-view" class="view"><div class="page-heading"><div><div class="eyebrow">FEEDBACK</div><h1>Reports</h1><p>Track issues and close the loop with the person who reported them.</p></div></div>

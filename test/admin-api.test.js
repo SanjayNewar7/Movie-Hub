@@ -16,6 +16,7 @@ process.env.ADMIN_PASSWORD = 'test-admin-password';
 const { default: reports } = await import('../netlify/functions/reports.js');
 const { default: analytics } = await import('../netlify/functions/analytics.js');
 const { default: inbox } = await import('../netlify/functions/inbox.js');
+const { default: slideshows } = await import('../netlify/functions/slideshows.js');
 
 const req = (path, method = 'GET', body, authorized = false) => new Request(`https://example.test${path}`, {
   method,
@@ -100,4 +101,44 @@ test('device inbox separates users and filters latest versus older app versions'
   assert.equal(direct.status, 201);
   assert.equal((await poll(oldId, old.body.token)).body.messages.length, 0);
   assert.equal((await poll(newId, current.body.token)).body.messages[0].id, direct.body.message.id);
+});
+
+test('slideshow templates target an audience and fall back to automatic', async () => {
+  const id = 'slide_user_123456789012345';
+  const oldId = 'older_user_12345678901234';
+  const installs = getStore({ name: 'app-installations' });
+  await installs.setJSON(id, { installationId: id, firstSeenAt: new Date().toISOString() });
+  await installs.setJSON(oldId, { installationId: oldId, firstSeenAt: new Date(Date.now() - 40 * 86400000).toISOString() });
+  const current = async path => read(await slideshows(req(`/api/slideshows/current?installationId=${path}`)));
+  assert.equal((await current(id)).body.mode, 'default');
+  assert.equal((await slideshows(req('/api/slideshows'))).status, 401);
+  const saved = await read(await slideshows(req('/api/slideshows/template', 'POST', {
+    title: 'Weekend picks', movieIds: ['movie_abc123'],
+  }, true)));
+  assert.equal(saved.status, 200);
+  assert.equal((await current(id)).body.mode, 'default');
+  assert.equal((await slideshows(req('/api/slideshows/activate', 'POST', {
+    audience: 'new7', templateId: saved.body.template.id,
+  }, true))).status, 200);
+  const selected = await current(id);
+  assert.equal(selected.body.title, 'Weekend picks');
+  assert.equal(selected.body.movies[0].id, 'movie_abc123');
+  assert.equal((await current(oldId)).body.mode, 'default');
+  const broad = await read(await slideshows(req('/api/slideshows/template', 'POST', {
+    title: 'All viewers', movieIds: ['movie_abc123'],
+  }, true)));
+  await slideshows(req('/api/slideshows/activate', 'POST', { audience: 'all', templateId: broad.body.template.id }, true));
+  assert.equal((await current(oldId)).body.title, 'All viewers');
+  await getStore({ name: 'audience-activity' }).setJSON(oldId, {
+    days: { [new Date().toISOString().slice(0, 10)]: 4 * 3600 },
+  });
+  await slideshows(req('/api/slideshows/activate', 'POST', { audience: 'highly_active', templateId: saved.body.template.id }, true));
+  assert.equal((await current(oldId)).body.title, 'Weekend picks');
+  assert.equal((await current(id)).body.title, 'Weekend picks'); // New-user priority.
+  assert.equal((await slideshows(req('/api/slideshows/activate', 'POST', {
+    audience: 'new7', templateId: null,
+  }, true))).status, 200);
+  assert.equal((await current(id)).body.title, 'All viewers');
+  await slideshows(req('/api/slideshows/activate', 'POST', { audience: 'new28', templateId: saved.body.template.id }, true));
+  assert.equal((await current(id)).body.title, 'Weekend picks'); // Under 7 days also matches under 28.
 });

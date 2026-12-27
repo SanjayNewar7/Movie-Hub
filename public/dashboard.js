@@ -132,7 +132,7 @@ async function refresh() {
 }
 
 function navigate(view) {
-  if (!['dashboard', 'movies', 'audience', 'reports'].includes(view)) view = 'dashboard';
+  if (!['dashboard', 'movies', 'audience', 'slideshows', 'reports'].includes(view)) view = 'dashboard';
   location.hash = view;
   $('view-name').textContent = view[0].toUpperCase() + view.slice(1);
   document.querySelectorAll('.view').forEach(item => item.classList.toggle('active', item.id === `${view}-view`));
@@ -140,6 +140,7 @@ function navigate(view) {
   document.querySelector('.sidebar').classList.remove('open');
   if (view === 'movies' && token) window.MovieCatalog?.enter();
   if (view === 'audience' && token) window.AudiencePanel?.enter();
+  if (view === 'slideshows' && token) window.SlideshowPanel?.enter();
   if (token) refresh();
 }
 
@@ -158,6 +159,7 @@ $('logout').addEventListener('click', () => { sessionStorage.removeItem('mh_toke
 $('refresh').addEventListener('click', () => {
   if (location.hash === '#movies') window.MovieCatalog?.refresh();
   else if (location.hash === '#audience') window.AudiencePanel?.refresh();
+  else if (location.hash === '#slideshows') window.SlideshowPanel?.refresh();
   else refresh();
 });
 $('period').addEventListener('change', refresh);
