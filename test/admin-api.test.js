@@ -79,6 +79,9 @@ test('device inbox separates users and filters latest versus older app versions'
   assert.equal(users.body.total, 1);
   assert.equal(users.body.users[0].installationId, oldId);
   assert.equal(users.body.latestBuild, 12);
+  assert.equal((await inbox(req('/api/inbox/send', 'POST', {
+    audience: 'all', title: 'Unauthorized', message: 'This must not be sent.', action: 'home',
+  }))).status, 401);
   const sent = await read(await inbox(req('/api/inbox/send', 'POST', {
     audience: 'older', title: 'New version available', message: 'Update Movie Hub for the latest movies.', action: 'store',
   }, true)));
