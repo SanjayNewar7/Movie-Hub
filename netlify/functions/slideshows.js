@@ -47,7 +47,8 @@ export default async req => {
       const user = await getStore({ name: 'app-installations', consistency: 'strong' }).get(installationId, { type: 'json' });
       const summary = await getStore({ name: 'audience-activity', consistency: 'strong' }).get(installationId, { type: 'json' });
       const matching = user ? segments(user, summary, Date.now()) : ['all'];
-      const audience = matching.find(candidate => config.active[candidate]) || 'all';
+      const audience = matching.find(candidate => config.templates.some(item =>
+        item.id === config.active[candidate] && item.movies?.length)) || 'all';
       const templateId = config.active[audience];
       const template = config.templates.find(item => item.id === templateId && item.movies?.length);
       return json(200, template ? { mode: 'custom', templateId: template.id, audience, title: template.title, movies: template.movies } : { mode: 'default' });
