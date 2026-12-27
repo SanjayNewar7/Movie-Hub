@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Movie Hub · Reports &amp; stats</title>
+  <link rel="icon" type="image/png" href="https://res.cloudinary.com/dkk7zqgnz/image/upload/v1798332329/app_icon_white_color_w5swbw.png">
   <style>
     :root{color-scheme:dark;--bg:#080d0a;--card:#142019;--line:#2b4031;--text:#f2f7f2;--muted:#a7b8aa;--green:#49d783;--red:#ff7575}
     *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top right,#193d25,var(--bg) 50%);color:var(--text);font:14px system-ui,sans-serif;min-height:100vh}
@@ -12,7 +13,7 @@
 </head>
 <body>
   <div id="login"><form class="panel" id="login-form"><h1>Movie Hub</h1><p>Admin reports and movie statistics</p><input type="password" id="password" placeholder="Admin password" required autocomplete="current-password"><button>Open dashboard</button><p id="login-error" class="error" role="alert"></p></form></div>
-  <header><div><a href="/">← Movie admin</a><h1>Reports &amp; stats</h1></div><button class="secondary" id="refresh">Refresh</button></header>
+  <header><div><a href="/"><img src="https://res.cloudinary.com/dkk7zqgnz/image/upload/w_80,c_limit/f_auto/q_auto/v1798332331/foreground_kgg0xz.png" width="30" height="30" alt="Movie Hub" style="vertical-align:middle;margin-right:8px">Movie admin</a><h1>Reports &amp; stats</h1></div><button class="secondary" id="refresh">Refresh</button></header>
   <main>
     <div id="message" class="error" role="alert"></div>
     <section class="cards"><div class="card">Total reports<strong id="total">0</strong></div><div class="card">Open issues<strong id="open">0</strong></div><div class="card">Movies reported<strong id="reported">0</strong></div></section>

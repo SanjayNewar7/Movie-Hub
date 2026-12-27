@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "description": "Movie Hub Admin - CRUD Operations with Netlify Functions",
   "scripts": {
-    "dev": "netlify dev"
+    "dev": "netlify dev",
+    "test": "node --experimental-test-module-mocks --test"
   },
   "dependencies": {
     "@netlify/blobs": "^7.0.0"

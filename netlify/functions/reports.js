@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 
 const TYPES = new Set([
@@ -32,8 +32,15 @@ function authorized(req) {
   return Boolean(password && req.headers.get("authorization") === `Bearer ${password}`);
 }
 
-async function readBody(req) {
-  if (Number(req.headers.get("content-length")) > 4096) throw new Error("Request is too large");
+const receiptHash = value => createHash("sha256").update(value).digest("hex");
+const validReceipt = (report, receipt) => {
+  if (!report?.receiptHash || typeof receipt !== "string" || !/^[a-f0-9]{64}$/.test(receipt)) return false;
+  return timingSafeEqual(Buffer.from(report.receiptHash, "hex"), Buffer.from(receiptHash(receipt), "hex"));
+};
+const publicReport = ({ receiptHash: _receiptHash, ...report }) => report;
+
+async function readBody(req, maxBytes = 4096) {
+  if (Number(req.headers.get("content-length")) > maxBytes) throw new Error("Request is too large");
   return req.json();
 }
 
@@ -65,12 +72,28 @@ export default async (req) => {
       const movie = await movieForId(movieId);
       if (!movie) return json(404, { error: "Movie not found" });
       const id = `report_${Date.now()}_${randomUUID()}`;
+      const receipt = randomBytes(32).toString("hex");
       const report = {
         id, movieId, movieTitle: movie.title, type, reason: labels[type],
         detail, status: "open", createdAt: new Date().toISOString(),
+        receiptHash: receiptHash(receipt),
       };
       await reportStore.setJSON(id, report);
-      return json(201, { success: true, id });
+      return json(201, { success: true, id, receipt });
+    }
+
+    // Possession of the private per-report receipt proves which device raised it.
+    if (req.method === "POST" && path === "updates") {
+      const body = await readBody(req, 16384);
+      if (!Array.isArray(body.receipts) || body.receipts.length > 50) return json(400, { error: "Invalid receipts" });
+      const updates = await Promise.all(body.receipts.map(async item => {
+        if (!item || typeof item.id !== "string" || !/^report_[a-zA-Z0-9_-]{1,120}$/.test(item.id)) return null;
+        const report = await reportStore.get(item.id, { type: "json" });
+        return validReceipt(report, item.receipt) && report.status === "resolved"
+          ? { id: report.id, movieId: report.movieId, movieTitle: report.movieTitle, resolvedAt: report.resolvedAt || report.updatedAt }
+          : null;
+      }));
+      return json(200, { updates: updates.filter(Boolean) });
     }
 
     if (req.method === "POST" && path === "likes") {
@@ -81,7 +104,12 @@ export default async (req) => {
           movieIds.some(id => typeof id !== "string" || !/^movie_[a-zA-Z0-9_\-]{1,80}$/.test(id))) {
         return json(400, { error: "Invalid like request" });
       }
-      await likeStore.setJSON(installationId, { movieIds: [...new Set(movieIds)] });
+      const previous = await likeStore.get(installationId, { type: "json" }) || {};
+      const likedAt = previous.likedAt || {};
+      const now = new Date().toISOString();
+      for (const id of movieIds) if (!likedAt[id]) likedAt[id] = now;
+      for (const id of Object.keys(likedAt)) if (!movieIds.includes(id)) delete likedAt[id];
+      await likeStore.setJSON(installationId, { movieIds: [...new Set(movieIds)], likedAt });
       return json(200, { success: true });
     }
 
@@ -94,8 +122,10 @@ export default async (req) => {
       if (!report) return json(404, { error: "Report not found" });
       report.status = body.status;
       report.updatedAt = new Date().toISOString();
+      if (body.status === "resolved" && !report.resolvedAt) report.resolvedAt = report.updatedAt;
+      if (body.status === "open") delete report.resolvedAt;
       await reportStore.setJSON(path, report);
-      return json(200, { success: true, report });
+      return json(200, { success: true, report: publicReport(report) });
     }
 
     if (req.method === "GET" && !path) {
@@ -123,7 +153,7 @@ export default async (req) => {
         }
       }
       return json(200, {
-        success: true, reports,
+        success: true, reports: reports.map(publicReport),
         stats: {
           total: reports.length,
           open: reports.filter(r => r.status === "open").length,
