@@ -1,6 +1,6 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const pageSize = 24;
+  const pageSize = 16;
   let page = 1;
   let query = '';
   let loaded = false;
@@ -34,12 +34,23 @@
     return item;
   }
 
+  function posterUrl(value) {
+    try {
+      const url = new URL(value);
+      if (url.hostname === 'res.cloudinary.com' && url.pathname.includes('/image/upload/') &&
+          !/\/image\/upload\/(?:[^/]*\/)*(?:w_|c_|f_|q_)/.test(url.pathname)) {
+        url.pathname = url.pathname.replace('/image/upload/', '/image/upload/w_480,c_limit/f_auto/q_auto/');
+      }
+      return url.href;
+    } catch { return value; }
+  }
+
   function makeRow(movie) {
     const row = document.createElement('article'); row.className = 'catalog-row';
     const poster = document.createElement('div'); poster.className = 'catalog-poster';
     if (movie.thumbnail && /^https?:\/\//i.test(movie.thumbnail)) {
       const image = document.createElement('img');
-      image.src = movie.thumbnail; image.alt = ''; image.loading = 'lazy'; image.decoding = 'async';
+      image.src = posterUrl(movie.thumbnail); image.alt = ''; image.loading = 'lazy'; image.decoding = 'async';
       image.addEventListener('error', () => image.remove()); poster.append(image);
     }
     const details = document.createElement('div'); details.className = 'catalog-details';
