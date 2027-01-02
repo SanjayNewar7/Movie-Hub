@@ -1,6 +1,6 @@
-﻿# Movie Hub privacy policy
+# Movie Hub privacy policy
 
-Last updated: December 27, 2026
+Last updated: January 2, 2027
 
 Movie Hub lets you discover and watch movies. This notice describes the information handled by the app and our Netlify backend.
 

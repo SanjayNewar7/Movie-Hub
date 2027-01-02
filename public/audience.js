@@ -27,8 +27,10 @@
     details.append(name, seen);
     const version = document.createElement('div'); version.className = 'user-version';
     const number = document.createElement('strong'); number.textContent = `${user.versionName} (${user.buildNumber})`;
-    const badge = document.createElement('small'); badge.className = user.buildNumber === latestBuild ? 'current' : 'older';
-    badge.textContent = user.buildNumber === latestBuild ? 'Latest' : 'Older'; version.append(number, badge);
+    const badge = document.createElement('small');
+    const status = user.distribution === 'debug' ? 'Debug' : user.buildNumber >= latestBuild ? 'Latest' : 'Older';
+    badge.className = status === 'Latest' ? 'current' : status.toLowerCase();
+    badge.textContent = status; version.append(number, badge);
     const send = document.createElement('button'); send.type = 'button'; send.className = 'page-button'; send.textContent = 'Message';
     send.addEventListener('click', () => {
       $('message-audience').value = 'device';
@@ -77,6 +79,16 @@
       }
     } catch (cause) { error(cause.message); }
   }
+  async function loadVersion() {
+    try {
+      const { version } = await api('version');
+      $('release-build').value = version.buildNumber || '';
+      $('release-name').value = version.versionName || '';
+      $('release-version-feedback').textContent = version.source === 'admin'
+        ? 'Current Play Store version set by admin.'
+        : 'Using highest observed release build until you set the Play Store version.';
+    } catch (cause) { $('release-version-feedback').textContent = cause.message; }
+  }
   function updateAudience() { $('recipient-wrap').hidden = $('message-audience').value !== 'device'; }
   function updateAction() { $('message-movie-wrap').hidden = $('message-action').value !== 'movie'; }
   $('user-search').addEventListener('input', () => {
@@ -85,6 +97,16 @@
   $('user-filter').addEventListener('change', () => { page = 1; loadUsers(); });
   $('user-prev').addEventListener('click', () => { if (page > 1) { page--; loadUsers(); } });
   $('user-next').addEventListener('click', () => { page++; loadUsers(); });
+  $('release-version-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    try {
+      await api('version', { method: 'POST', body: JSON.stringify({
+        buildNumber: Number($('release-build').value), versionName: $('release-name').value.trim(),
+      }) });
+      $('release-version-feedback').textContent = 'Current Play Store version saved.';
+      await loadUsers();
+    } catch (cause) { $('release-version-feedback').textContent = cause.message; }
+  });
   $('message-audience').addEventListener('change', updateAudience);
   $('message-action').addEventListener('change', updateAction);
   $('message-form').addEventListener('submit', async event => {
@@ -111,7 +133,7 @@
     finally { button.disabled = false; button.textContent = 'Send notification'; }
   });
   window.AudiencePanel = {
-    enter() { if (!loaded) { loaded = true; loadUsers(); loadMessages(); } },
-    refresh() { loadUsers(); loadMessages(); },
+    enter() { if (!loaded) { loaded = true; loadUsers(); loadMessages(); loadVersion(); } },
+    refresh() { loadUsers(); loadMessages(); loadVersion(); },
   };
 })();

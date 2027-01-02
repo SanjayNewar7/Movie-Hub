@@ -12,7 +12,13 @@ const installs = () => getStore({ name: 'app-installations', consistency: 'stron
 const campaigns = () => getStore({ name: 'admin-messages', consistency: 'strong' });
 const deliveries = () => getStore({ name: 'admin-message-deliveries', consistency: 'strong' });
 const usernames = () => getStore({ name: 'app-usernames', consistency: 'strong' });
+const settings = () => getStore({ name: 'app-settings', consistency: 'strong' });
 const admin = req => Boolean(process.env.ADMIN_PASSWORD && req.headers.get('authorization') === `Bearer ${process.env.ADMIN_PASSWORD}`);
+const isRelease = user => user.distribution !== 'debug';
+async function currentVersion(users) {
+  const configured = await settings().get('current-release', { type: 'json' });
+  return configured || { buildNumber: users.filter(isRelease).reduce((max, user) => Math.max(max, user.buildNumber || 0), 0), versionName: '', source: 'observed' };
+}
 
 async function body(req) {
   if (Number(req.headers.get('content-length')) > 4096) throw new Error('Too large');
@@ -30,7 +36,8 @@ async function all(store) {
 }
 function publicUser(user) {
   return { installationId: user.installationId, username: user.username, versionName: user.versionName,
-    buildNumber: user.buildNumber, firstSeenAt: user.firstSeenAt, lastSeenAt: user.lastSeenAt };
+    buildNumber: user.buildNumber, distribution: user.distribution || 'release',
+    firstSeenAt: user.firstSeenAt, lastSeenAt: user.lastSeenAt };
 }
 async function newUsername(installationId) {
   const store = usernames();
@@ -47,9 +54,10 @@ export default async req => {
   try {
     if (req.method === 'POST' && path === 'register') {
       const data = await body(req);
-      const { installationId, versionName, buildNumber, token } = data;
+      const { installationId, versionName, buildNumber, token, distribution } = data;
       if (!idPattern.test(installationId || '') || typeof versionName !== 'string' ||
-          !/^[0-9A-Za-z.+_-]{1,32}$/.test(versionName) || !Number.isInteger(buildNumber) || buildNumber < 1 || buildNumber > 100000000) {
+          !/^[0-9A-Za-z.+_-]{1,32}$/.test(versionName) || !Number.isInteger(buildNumber) || buildNumber < 1 || buildNumber > 100000000 ||
+          !['debug', 'release', undefined].includes(distribution)) {
         return json(400, { error: 'Invalid registration' });
       }
       const store = installs();
@@ -59,6 +67,7 @@ export default async req => {
       const username = existing.username || await newUsername(installationId);
       const now = new Date().toISOString();
       const user = { ...existing, installationId, username, versionName, buildNumber,
+        distribution: distribution || 'release',
         inboxTokenHash: existing.inboxTokenHash || hash(issuedToken),
         firstSeenAt: existing.firstSeenAt || now, lastSeenAt: now };
       await store.setJSON(installationId, user);
@@ -85,23 +94,38 @@ export default async req => {
           !record.ids.includes(item.id) &&
           (item.audience === 'all' ||
             item.audience === 'device' && item.installationId === user.installationId ||
-            item.audience === 'latest' && user.buildNumber === item.latestBuild ||
-            item.audience === 'older' && user.buildNumber < item.latestBuild))
+            item.audience === 'latest' && isRelease(user) && user.buildNumber >= item.latestBuild ||
+            item.audience === 'older' && isRelease(user) && user.buildNumber < item.latestBuild))
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(0, 10)
         .map(({ id, title, message, action }) => ({ id, title, message, action }));
       return json(200, { messages });
     }
 
     if (!admin(req)) return json(401, { error: 'Unauthorized' });
+    if (path === 'version' && req.method === 'GET') {
+      return json(200, { version: await currentVersion(await all(installs())) });
+    }
+    if (path === 'version' && req.method === 'POST') {
+      const data = await body(req);
+      if (!Number.isInteger(data.buildNumber) || data.buildNumber < 1 || data.buildNumber > 100000000 ||
+          typeof data.versionName !== 'string' || !/^[0-9A-Za-z.+_-]{1,32}$/.test(data.versionName)) {
+        return json(400, { error: 'Enter a valid release version and build number' });
+      }
+      const version = { buildNumber: data.buildNumber, versionName: data.versionName, source: 'admin' };
+      await settings().setJSON('current-release', version);
+      return json(200, { version });
+    }
     if (req.method === 'GET' && path === 'users') {
       const params = new URL(req.url).searchParams;
-      const filter = ['all', 'latest', 'older'].includes(params.get('filter')) ? params.get('filter') : 'all';
+      const filter = ['all', 'latest', 'older', 'debug'].includes(params.get('filter')) ? params.get('filter') : 'all';
       const query = (params.get('q') || '').trim().toLowerCase().slice(0, 80);
       const page = Math.max(1, Math.min(100000, Number.parseInt(params.get('page') || '1', 10) || 1));
       const users = (await all(installs())).filter(item => item.username && item.inboxTokenHash);
-      const latestBuild = users.reduce((max, item) => Math.max(max, item.buildNumber || 0), 0);
+      const latestBuild = (await currentVersion(users)).buildNumber;
       const filtered = users.filter(item =>
-        (filter === 'all' || filter === 'latest' && item.buildNumber === latestBuild || filter === 'older' && item.buildNumber < latestBuild) &&
+        (filter === 'all' || filter === 'debug' && !isRelease(item) ||
+          filter === 'latest' && isRelease(item) && item.buildNumber >= latestBuild ||
+          filter === 'older' && isRelease(item) && item.buildNumber < latestBuild) &&
         (!query || `${item.username} ${item.versionName} ${item.installationId}`.toLowerCase().includes(query)))
         .sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
       const limit = 25;
@@ -124,10 +148,11 @@ export default async req => {
       if (action.startsWith('movie:') && !await getStore({ name: 'movies', consistency: 'strong' })
         .get(action.slice(6), { type: 'json' })) return json(404, { error: 'Movie not found' });
       const users = (await all(installs())).filter(item => item.username && item.inboxTokenHash);
-      const latestBuild = users.reduce((max, item) => Math.max(max, item.buildNumber || 0), 0);
+      const latestBuild = (await currentVersion(users)).buildNumber;
       if (audience === 'device' && !users.some(item => item.installationId === installationId)) return json(404, { error: 'Device not found' });
       const eligible = users.filter(item => audience === 'all' || audience === 'device' && item.installationId === installationId ||
-        audience === 'latest' && item.buildNumber === latestBuild || audience === 'older' && item.buildNumber < latestBuild);
+        audience === 'latest' && isRelease(item) && item.buildNumber >= latestBuild ||
+        audience === 'older' && isRelease(item) && item.buildNumber < latestBuild);
       if (!eligible.length) return json(400, { error: 'No devices match this audience' });
       const entry = { id: `message_${randomUUID()}`, title: title.trim(), message: message.trim(), action,
         audience, ...(audience === 'device' ? { installationId } : {}), latestBuild,

@@ -3,7 +3,7 @@
   const labels = { all: 'All users', new7: 'New: first 7 days', new28: 'New: first 28 days',
     less_active: 'Less active', highly_active: 'Highly active' };
   let templates = [], active = {}, selected = [], editingId = null;
-  let searchTimer, searchRequest, searchVersion = 0;
+  let searchTimer, searchRequest, searchVersion = 0, catalogPage = 1, catalogMovies = [];
 
   async function api(path, options = {}) {
     const response = await fetch(`/api/slideshows${path}`, {
@@ -20,13 +20,17 @@
   };
   const image = movie => {
     const node = document.createElement('img'); node.alt = ''; node.loading = 'lazy';
-    node.src = movie.thumbnail || ''; node.onerror = () => { node.hidden = true; }; return node;
+    node.decoding = 'async';
+    const source = movie.thumbnail || '';
+    node.src = source.includes('res.cloudinary.com/') && source.includes('/image/upload/')
+      ? source.replace('/image/upload/', '/image/upload/w_320,h_440,c_fill,f_auto,q_auto/') : source;
+    node.onerror = () => { node.hidden = true; }; return node;
   };
   function feedback(message) { $('slide-feedback').textContent = message; }
   function renderSelected() {
     $('slide-count').textContent = `${selected.length} / 8`;
     const root = $('slide-selected'); root.replaceChildren();
-    if (!selected.length) { const hint = document.createElement('p'); hint.className = 'muted'; hint.textContent = 'Search above and add up to eight movies in display order.'; root.append(hint); return; }
+    if (!selected.length) { const hint = document.createElement('p'); hint.className = 'muted'; hint.textContent = 'Choose up to eight movies from the catalog below.'; root.append(hint); return; }
     selected.forEach((movie, index) => {
       const row = document.createElement('div'); row.className = 'slide-movie';
       const number = document.createElement('b'); number.textContent = String(index + 1).padStart(2, '0');
@@ -34,38 +38,53 @@
       const controls = document.createElement('div');
       controls.append(button('↑', () => { if (index) { [selected[index - 1], selected[index]] = [selected[index], selected[index - 1]]; renderSelected(); } }),
         button('↓', () => { if (index < selected.length - 1) { [selected[index + 1], selected[index]] = [selected[index], selected[index + 1]]; renderSelected(); } }),
-        button('Remove', () => { selected.splice(index, 1); renderSelected(); }));
+        button('Remove', () => { selected.splice(index, 1); renderSelected(); renderCatalog(); }));
       row.append(number, image(movie), title, controls); root.append(row);
     });
   }
   function reset() {
-    editingId = null; selected = []; $('slide-title').value = ''; $('slide-search').value = '';
-    $('slide-results').replaceChildren(); $('slide-editor-heading').textContent = 'New slideshow';
-    feedback(''); renderSelected();
+    editingId = null; selected = []; $('slide-title').value = '';
+    $('slide-editor-heading').textContent = 'New slideshow';
+    feedback(''); renderSelected(); renderCatalog();
   }
-  function renderResults(movies) {
-    const root = $('slide-results'); root.replaceChildren();
-    if (!movies.length) { const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = 'No matching movies.'; root.append(empty); return; }
-    movies.forEach(movie => {
-      const row = document.createElement('div'); row.className = 'slide-movie';
-      const title = document.createElement('span'); title.textContent = `${movie.title} · ${movie.year || ''}`;
-      row.append(image(movie), title, button('Add', () => {
-        if (selected.some(item => item.id === movie.id)) return feedback('That movie is already selected.');
-        if (selected.length >= 8) return feedback('A slideshow can have up to eight movies.');
-        selected.push(movie); feedback(''); renderSelected();
-      })); root.append(row);
-    });
+  function renderCatalog() {
+    const root = $('slide-catalog'); root.replaceChildren();
+    $('slide-catalog-empty').hidden = catalogMovies.length > 0;
+    for (const movie of catalogMovies) {
+      const chosen = selected.some(item => item.id === movie.id);
+      const card = button('', () => {
+        if (chosen) selected = selected.filter(item => item.id !== movie.id);
+        else if (selected.length >= 8) return feedback('A slideshow can have up to eight movies.');
+        else selected.push(movie);
+        feedback(''); renderSelected(); renderCatalog();
+      }, `slide-catalog-card${chosen ? ' selected' : ''}`);
+      card.setAttribute('aria-pressed', String(chosen));
+      card.setAttribute('aria-label', `${chosen ? 'Remove' : 'Select'} ${movie.title}`);
+      const title = document.createElement('strong'); title.textContent = movie.title;
+      const meta = document.createElement('small'); meta.textContent = `${movie.year || ''}${movie.genre ? ` · ${movie.genre}` : ''}`;
+      const mark = document.createElement('span'); mark.className = 'slide-catalog-mark'; mark.textContent = chosen ? 'Selected' : 'Select';
+      card.append(image(movie), title, meta, mark); root.append(card);
+    }
   }
-  async function search() {
+  async function loadCatalog() {
     const query = $('slide-search').value.trim();
     const version = ++searchVersion;
     searchRequest?.abort(); searchRequest = new AbortController();
-    if (query.length < 2) { $('slide-results').replaceChildren(); return; }
+    $('slide-catalog-count').textContent = 'Loading…';
     try {
-      const response = await fetch(`/api/movies?page=1&limit=8&q=${encodeURIComponent(query)}`, { signal: searchRequest.signal });
+      const params = new URLSearchParams({ page: String(catalogPage), limit: '36' });
+      if (query) params.set('q', query);
+      const response = await fetch(`/api/movies?${params}`, { signal: searchRequest.signal });
+      if (!response.ok) throw new Error('Movie catalog is unavailable.');
       const data = await response.json();
-      if (version === searchVersion) renderResults(data.movies || []);
-    } catch (error) { if (error.name !== 'AbortError' && version === searchVersion) feedback('Movie search is unavailable.'); }
+      if (version !== searchVersion) return;
+      catalogMovies = data.movies || []; renderCatalog();
+      $('slide-catalog-count').textContent = `${data.pagination?.total || 0} movies`;
+      const pages = Math.max(1, data.pagination?.totalPages || 1);
+      $('slide-page-label').textContent = `Page ${catalogPage} of ${pages} · 36 per page`;
+      $('slide-prev').disabled = catalogPage <= 1;
+      $('slide-next').disabled = catalogPage >= pages;
+    } catch (error) { if (error.name !== 'AbortError' && version === searchVersion) { $('slide-catalog-count').textContent = 'Unavailable'; feedback(error.message); } }
   }
   function renderTemplates() {
     const root = $('slide-templates'); root.replaceChildren();
@@ -103,7 +122,7 @@
       const controls = document.createElement('div'); controls.className = 'slide-template-controls';
       controls.append(button('Edit', () => {
         editingId = template.id; selected = [...template.movies]; $('slide-title').value = template.title;
-        $('slide-editor-heading').textContent = 'Edit slideshow'; feedback(''); renderSelected();
+        $('slide-editor-heading').textContent = 'Edit slideshow'; feedback(''); renderSelected(); renderCatalog();
         $('slide-title').scrollIntoView({ behavior: 'smooth', block: 'center' });
       }), button('Delete', async () => {
         if (!confirm(`Delete “${template.title}”? Active audiences will use automatic recommendations.`)) return;
@@ -116,7 +135,10 @@
   async function load() {
     const data = await api(''); templates = data.templates || []; active = data.active || {}; renderTemplates();
   }
-  $('slide-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(search, 250); });
+  $('slide-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { catalogPage = 1; loadCatalog(); }, 250); });
+  $('slide-clear-search').addEventListener('click', () => { $('slide-search').value = ''; catalogPage = 1; loadCatalog(); });
+  $('slide-prev').addEventListener('click', () => { if (catalogPage > 1) { catalogPage--; loadCatalog(); } });
+  $('slide-next').addEventListener('click', () => { catalogPage++; loadCatalog(); });
   $('slide-reset').addEventListener('click', reset);
   $('slide-form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -128,6 +150,6 @@
     } catch (error) { feedback(error.message); }
     finally { if (submit) submit.disabled = false; }
   });
-  window.SlideshowPanel = { enter: () => load().catch(error => feedback(error.message)), refresh: () => load().catch(error => feedback(error.message)) };
+  window.SlideshowPanel = { enter: () => { load().catch(error => feedback(error.message)); loadCatalog(); }, refresh: () => { load().catch(error => feedback(error.message)); loadCatalog(); } };
   renderSelected();
 })();

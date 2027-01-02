@@ -103,6 +103,25 @@ test('device inbox separates users and filters latest versus older app versions'
   assert.equal((await poll(newId, current.body.token)).body.messages[0].id, direct.body.message.id);
 });
 
+test('debug installs stay visible but do not define the current release', async () => {
+  const debugId = 'debug_device_12345678901234';
+  const registered = await read(await inbox(req('/api/inbox/register', 'POST', {
+    installationId: debugId, versionName: '1.0.0', buildNumber: 99, distribution: 'debug',
+  })));
+  assert.equal(registered.status, 200);
+  assert.equal(registered.body.user.distribution, 'debug');
+  assert.equal((await read(await inbox(req('/api/inbox/users?filter=debug', 'GET', undefined, true)))).body.total, 1);
+  const configured = await read(await inbox(req('/api/inbox/version', 'POST', {
+    versionName: '1.0.0', buildNumber: 12,
+  }, true)));
+  assert.equal(configured.body.version.buildNumber, 12);
+  const latest = await read(await inbox(req('/api/inbox/users?filter=latest', 'GET', undefined, true)));
+  assert.equal(latest.body.latestBuild, 12);
+  assert.equal(latest.body.users.some(user => user.installationId === debugId), false);
+  const older = await read(await inbox(req('/api/inbox/users?filter=older', 'GET', undefined, true)));
+  assert.equal(older.body.users.some(user => user.installationId === debugId), false);
+});
+
 test('slideshow templates target an audience and fall back to automatic', async () => {
   const id = 'slide_user_123456789012345';
   const oldId = 'older_user_12345678901234';
